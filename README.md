@@ -185,7 +185,7 @@ restoration of state.
 | Test | Mode | Result |
 |------|------|--------|
 | `test_active` | WFI (no clock gating) — `POWER_LIGHT_SLEEP` | ✅ PASS |
-| `test_clock_gating` | Clock Gating — `POWER_SLEEP` | ❌ FAIL: the core does not wake up |
+| `test_clock_gating` | Clock Gating — `POWER_SLEEP` | ✅ PASS |
 | `test_power_gating` | Clock Gating + Power Gating — `POWER_DEEP_SLEEP` | ✅ PASS |
 
 ### Power-aware tests (Xcelium, UPF, 180 nm)

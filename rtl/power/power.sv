@@ -50,8 +50,17 @@ module power #(
   // Core idle
   // ------------------------------------------------------------
 
+  // CVE2 drops core_busy in WAIT_SLEEP and needs one more clock edge to reach
+  // SLEEP, the only state that reacts to interrupts. Keep the clock for that
+  // extra cycle, otherwise the core can never wake up.
+  logic core_busy_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) core_busy_q <= 1'b1;
+    else         core_busy_q <= core_busy_i;
+  end
+
   logic core_idle;
-  assign core_idle = !core_busy_i;
+  assign core_idle = !core_busy_i && !core_busy_q;
 
   // ------------------------------------------------------------
   // Software target power state
