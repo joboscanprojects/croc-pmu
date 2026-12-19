@@ -36,17 +36,22 @@ apply to the 180 nm technology.
 
 ## Key Results
 
-Measured with **OpenSTA** (`report_power`) on synthesised netlist.
-Technology corner: Fast / Vmax / Tmin (IHP SG13G2, 130 nm).
+Pre-layout power estimate with **OpenSTA** (`report_power`), IHP SG13G2 130 nm,
+fast corner (Vmax, Tmin). Only the CPU core is gated.
 
-| Mode                        | Total Power | Reduction vs Active |
-|-----------------------------|-------------|---------------------|
-| Active (WFI)                | 2.95 mW     | —                   |
-| Clock Gating                | 1.53 mW     | **~48 %**           |
-| Clock Gating + Power Gating | 4.27 µW     | **~99.86 %**        |
+| Mode                        | CPU core | Core reduction | SoC     | SoC reduction |
+|-----------------------------|----------|----------------|---------|---------------|
+| Active                      | 5.34 mW  | —              | 29.5 mW | —             |
+| Clock Gating                | 5.53 µW  | **99.90 %**    | 24.2 mW | **~18 %**     |
+| Clock Gating + Power Gating | 1.44 µW  | **99.97 %**    | 24.2 mW | **~18 %**     |
 
-> ⚠️ Results obtained at Fast/Vmax/Tmin corner — not the worst-case power
-> scenario. Typical and slow corners will show higher absolute values.
+The rest of the SoC (SRAM, debug, UART, GPIO, interconnect) stays powered and
+clocked, so the saving at SoC level is much smaller than in the core. Power
+switch and isolation cell leakage is not included. See
+[docs/power-estimate.md](docs/power-estimate.md) for the data and the calculation.
+
+> These figures replace the ones published in v1.0.0 (48 % and 99.86 %), which
+> were wrong.
 
 ---
 
@@ -80,10 +85,8 @@ connected to the system via the OBI bus through the OBI Demux.
 │   │  Implementation     │  → ICG cells, isolation,   │
 │   └──────────┬──────────┘    retention registers     │
 │              │                                       │
-│    ┌─────────┼─────────┐                             │
-│    ▼         ▼         ▼                             │
-│  CPU       SRAM   Peripherals                        │
-│ (Ibex)           (GPIO, UART, OBI...)                │
+│              ▼                                       │
+│          CPU (Ibex)                                  │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -91,8 +94,8 @@ connected to the system via the OBI bus through the OBI Demux.
 
 | Domain       | Type              | Contents                                    |
 |--------------|-------------------|---------------------------------------------|
-| `PD_AON`     | Always-On         | Timer, Power, SRAM                          |
-| `PD_CPU`     | Switchable        | Core (Ibex), GPIO, UART, OBI Crossbar/Demux, DM/JTAG, SOC CTRL |
+| `PD_AON`     | Always-On         | Everything except the core: PMU, Timer, SRAM, GPIO, UART, OBI Crossbar/Demux, DM/JTAG, SOC CTRL |
+| `PD_CPU`     | Switchable        | Core (`i_core_wrap`)                        |
 
 ### Operating Modes
 
@@ -141,22 +144,27 @@ PDC → PPU:   pwr_ack        (transition complete)
 Power gating sequence (entry):
 ```
 1. PPU asserts pwr_req_valid + target_state = DEEP_SLEEP
-2. PDC asserts isolate → isolates PD_CPU outputs
-3. PDC asserts retention → saves registers to always-on retention cells
-4. PDC de-asserts switch_en → cuts power to PD_CPU
-5. PDC gates clock (clock_en = 0)
-6. PDC asserts pwr_ack
+2. PDC gates the clock (clock_en = 0)
+3. PDC asserts isolate → isolates PD_CPU outputs
+4. PDC asserts retention → saves registers to always-on retention cells
+5. PDC asserts the domain reset (reset_n = 0)
+6. PDC de-asserts switch_en → cuts power to PD_CPU
+7. PDC asserts pwr_ack
 ```
 
 Power gating sequence (exit / wakeup):
 ```
 1. Wakeup interrupt received (always-on domain)
 2. PDC asserts switch_en → restores power to PD_CPU
-3. PDC de-asserts retention → restores register state
-4. PDC de-asserts isolate → re-enables PD_CPU outputs
-5. PDC restores clock (clock_en = 1)
-6. Core resumes execution from WFI instruction
+3. PDC releases the domain reset (reset_n = 1)
+4. PDC de-asserts retention → restores register state
+5. PDC de-asserts isolate → re-enables PD_CPU outputs
+6. PDC restores clock (clock_en = 1)
+7. Core receives the held interrupt and resumes after the WFI instruction
 ```
+
+The domain reset (`core_pg_rst_n`) is generated but not connected to the core in
+`croc_domain.sv`: the core state is restored by the retention registers.
 
 ---
 
@@ -190,7 +198,8 @@ restoration of state.
 
 ### Power-aware tests (Xcelium, UPF, 180 nm)
 
-The Xcelium setup is not included in this repository.
+The Xcelium setup is not included in this repository. These simulations were run
+on the v1.0.0 RTL and have not been repeated since the wakeup fixes.
 
 | Test | Scope | Result |
 |------|-------|--------|

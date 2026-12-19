@@ -82,14 +82,11 @@ croc_soc
                      │  └──────────────┬───────────────┘  │
                      └─────────────────┼──────────────────┘
                                        │
-              ┌────────────────────────┼────────────────────────┐
-              │                        │                        │
-              ▼                        ▼                        ▼
-    ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-    │   CPU (Ibex)    │    │      SRAM       │    │  Peripherals    │
-    │                 │    │                 │    │  GPIO UART OBI  │
-    │  PD_CPU domain  │    │  PD_AON domain  │    │  PD_CPU domain  │
-    └─────────────────┘    └─────────────────┘    └─────────────────┘
+                                       ▼
+                              ┌─────────────────┐
+                              │   CPU (Ibex)    │
+                              │  PD_CPU domain  │
+                              └─────────────────┘
 ```
 
 ---
@@ -103,24 +100,16 @@ during deep sleep to detect wakeup events.
 
 | Element  | Reason                                      |
 |----------|---------------------------------------------|
-| Timer    | Source of wakeup interrupt                  |
-| Power    | PMU itself must stay alive                  |
+| PMU      | Must stay alive to restore the power        |
+| Timer, GPIO, UART | Sources of wakeup interrupts       |
 | SRAM     | Retains data across power gating transitions|
+| OBI Crossbar/Demux, DM/JTAG, SOC CTRL | Not gated in this version |
 
 ### PD_CPU — Switchable Domain
 
-Powered down during `POWER_DEEP_SLEEP` mode. Entire CPU subsystem
-and peripheral fabric can be cut from the supply rail.
-
-| Element      | Notes                                        |
-|--------------|----------------------------------------------|
-| Core (Ibex)  | Registers saved to retention cells before PG |
-| GPIO         | Isolation cells hold last value during PG    |
-| UART         | Isolation cells hold last value during PG    |
-| OBI Crossbar | Isolated during PG                           |
-| OBI Demux    | Isolated during PG                           |
-| DM / JTAG    | Isolated during PG                           |
-| SOC CTRL     | Isolated during PG                           |
+Powered down during `POWER_DEEP_SLEEP` mode. It contains only the CPU core
+(`i_croc/i_core_wrap`). Its registers are saved to retention cells before power
+is cut, and the signals towards `PD_AON` are isolated and hold their last value.
 
 ---
 
@@ -176,20 +165,22 @@ metastability or data corruption.
 ### Power-Off Sequence (entry into DEEP_SLEEP)
 
 ```
-Step 1: assert isolate       → hold PD_CPU outputs at safe value
-Step 2: assert retention     → save CPU registers to AON supply
-Step 3: de-assert switch_en  → cut VDD to PD_CPU
-Step 4: assert clock_en = 0  → gate clock to PD_CPU
-Step 5: assert pwr_ack       → notify PPU: transition complete
+Step 1: clock_en = 0         → stop the clock of PD_CPU
+Step 2: assert isolate       → hold PD_CPU outputs at their last value
+Step 3: assert retention     → save CPU registers to AON supply
+Step 4: assert reset         → reset_n = 0 (not connected to the core)
+Step 5: de-assert switch_en  → cut VDD to PD_CPU
+Step 6: assert pwr_ack       → notify PPU: transition complete
 ```
 
 ### Power-On Sequence (wakeup from DEEP_SLEEP)
 
 ```
 Step 1: assert switch_en     → restore VDD to PD_CPU
-Step 2: de-assert retention  → restore CPU registers from AON
-Step 3: de-assert isolate    → reconnect PD_CPU outputs
-Step 4: assert clock_en = 1  → ungate clock to PD_CPU
-Step 5: assert pwr_ack       → notify PPU: wakeup complete
-        CPU resumes execution from WFI instruction
+Step 2: release reset        → reset_n = 1 (not connected to the core)
+Step 3: de-assert retention  → restore CPU registers from AON
+Step 4: de-assert isolate    → reconnect PD_CPU outputs
+Step 5: clock_en = 1         → restart the clock of PD_CPU
+Step 6: assert pwr_ack       → notify PPU: wakeup complete
+        CPU receives the held interrupt and resumes after WFI
 ```
