@@ -35,7 +35,7 @@ croc_soc
                      │  │                              │  │
                      │  │  power.sv         power.c    │  │
                      │  │  power_reg_pkg.sv power.h    │  │
-                     │  │  power_ret_top.sv            │  │
+                     │  │  power_reg_top.sv            │  │
                      │  └──────────────┬───────────────┘  │
                      │                 │                  │
                      │   sw_target_state[1:0]             │
@@ -61,7 +61,7 @@ croc_soc
                      │  ┌──────────────▼───────────────┐  │
                      │  │  Power Domain Control (PDC)  │  │
                      │  │                              │  │
-                     │  │  power_domain_control.sv     │  │
+                     │  │  core_power_controller.sv    │  │
                      │  │  icg_box.sv                  │  │
                      │  │                              │  │
                      │  │  · Drives physical signals   │  │

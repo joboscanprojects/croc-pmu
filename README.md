@@ -1,16 +1,16 @@
 # croc-pmu — Power Management Unit for RISC-V Croc SoC
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE.md)
 [![Platform](https://img.shields.io/badge/Platform-PULP_Croc_SoC-orange)](https://github.com/pulp-platform/croc)
 [![ISA](https://img.shields.io/badge/ISA-RISC--V_RV32IMC-green)](https://riscv.org)
 [![EDA](https://img.shields.io/badge/EDA-OpenROAD_|_Yosys_|_OpenSTA-purple)](https://openroad.readthedocs.io)
-[![Technology](https://img.shields.io/badge/Technology-IHP_130nm-red)](https://github.com/IHP-GmbH/IHP-Open-PDK)
+[![UPF simulation](https://img.shields.io/badge/UPF_simulation-180nm-red)](#technology)
+[![Power estimate](https://img.shields.io/badge/Power_estimate-IHP_SG13G2_130nm-red)](#technology)
 
 A modular, open-source **Power Management Unit (PMU)** integrated into the
 [PULP Croc SoC](https://github.com/pulp-platform/croc) — an open-source
 RISC-V SoC based on the CVE2 (Ibex) core. Implements **clock gating** and
-**power gating** via UPF (IEEE 1801), using a fully open-source RTL-to-GDSII
-flow.
+**power gating**, with the power intent described in UPF (IEEE 1801).
 
 > Developed as part of the thesis *"Power Management Unit for RISC-V SoC"*
 > at Universitat Politècnica de València (UPV), within the EU PERTE Chip-funded
@@ -18,10 +18,26 @@ flow.
 
 ---
 
+## Technology
+
+Two technologies are used, for different purposes:
+
+| Step | Tool | Technology |
+|------|------|------------|
+| Power-aware (UPF) simulation | Cadence Xcelium | Proprietary 180 nm PDK (not included) |
+| Power estimate | Yosys, OpenROAD / OpenSTA | IHP SG13G2, 130 nm (open PDK) |
+
+The 180 nm PDK is proprietary. This repository contains no data from it:
+technology mapping commands are left out of `constraints/croc.upf`. The power
+figures below come from the IHP flow (`openroad/scripts/chip.tcl`) and do not
+apply to the 180 nm technology.
+
+---
+
 ## Key Results
 
 Measured with **OpenSTA** (`report_power`) on synthesised netlist.
-Technology corner: Fast / Vmax / Tmin (IHP 130nm).
+Technology corner: Fast / Vmax / Tmin (IHP SG13G2, 130 nm).
 
 | Mode                        | Total Power | Reduction vs Active |
 |-----------------------------|-------------|---------------------|
@@ -54,7 +70,7 @@ connected to the system via the OBI bus through the OBI Demux.
 │   └──────────┬──────────┘                            │
 │              │ pwr_req_valid / target_state          │
 │   ┌──────────▼──────────┐                            │
-│   │ Power Domain Control│  power_domain_control.sv   │
+│   │ Power Domain Control│  core_power_controller.sv  │
 │   │       (PDC)         │  → drives physical signals │
 │   └──────────┬──────────┘                            │
 │              │ clock_en / isolate / retention /      │
@@ -92,16 +108,21 @@ connected to the system via the OBI bus through the OBI Demux.
 
 | File                        | Description                                              |
 |-----------------------------|----------------------------------------------------------|
-| `rtl/power.sv`              | Top-level PMU module — OBI interface, register map       |
-| `rtl/power_reg_pkg.sv`      | Register package — memory-mapped register definitions    |
-| `rtl/power_ret_top.sv`      | Retention register top — state preservation across PG   |
-| `rtl/power_policy_unit.sv`  | PPU — power mode decision engine (FSM)                  |
-| `rtl/power_domain_control.sv` | PDC — drives isolation/retention/switch signals        |
-| `rtl/icg_box.sv`            | Integrated Clock Gating cell wrapper                     |
-| `rtl/power_types.sv`        | Shared types and enumerations                            |
-| `upf/croc.upf`              | UPF file — power domains, supply nets, isolation rules  |
-| `sw/power.h`                | Firmware header — mode definitions and API               |
-| `sw/power.c`                | Firmware driver — power_set_mode(), sleep_ms()          |
+| `rtl/croc_domain.sv`        | Croc domain with the PMU integrated (modified from Croc) |
+| `rtl/croc_pkg.sv`           | Croc address map with the PMU added (modified from Croc) |
+| `rtl/power/power.sv`        | Software interface — OBI register and clock gating request |
+| `rtl/power/power_reg_pkg.sv` | Register definitions                                    |
+| `rtl/power/power_reg_top.sv` | OBI register block                                      |
+| `rtl/power/power_policy_unit.sv` | PPU — power mode decision engine (FSM)              |
+| `rtl/power/core_power_controller.sv` | PDC — drives clock/isolation/retention/reset/switch signals |
+| `rtl/power/icg_box.sv`      | Clock gating cell (behavioural)                          |
+| `rtl/power/power_types.sv`  | Shared types and enumerations                            |
+| `constraints/croc.upf`      | UPF file — power domains, supply nets, isolation rules   |
+| `verif/pmu_monitor.sv`      | Simulation monitor — checks the sequence and the gated time |
+| `sw/lib/inc/power.h`        | Firmware header — mode definitions and API               |
+| `sw/lib/src/power.c`        | Firmware driver — power_set_mode()                       |
+| `sw/test_*.c`               | One test program per power mode                          |
+| `Bender.yml`                | Source manifest (modified from Croc)                     |
 
 ---
 
@@ -154,13 +175,25 @@ Software Tests & RTL
         └──► Yosys Synthesis ──► OpenSTA Power Analysis
 ```
 
-### Test Cases
+### RTL tests (Verilator, no UPF)
+
+Run with `make sim`. The result is decided by `verif/pmu_monitor.sv`, which
+observes the clock gate, isolation, retention and switch signals in the SoC.
+Without UPF, Verilator checks the control signals but not the loss and
+restoration of state.
 
 | Test | Mode | Result |
 |------|------|--------|
-| Test 1 | WFI (no clock gating) — `POWER_LIGHT_SLEEP` | ✅ PASS |
-| Test 2 | Clock Gating — `POWER_SLEEP` | ✅ PASS |
-| Test 3 | Clock Gating + Power Gating — `POWER_DEEP_SLEEP` | ✅ PASS |
+| `test_active` | WFI (no clock gating) — `POWER_LIGHT_SLEEP` | ✅ PASS |
+| `test_clock_gating` | Clock Gating — `POWER_SLEEP` | ❌ FAIL: the core does not wake up |
+| `test_power_gating` | Clock Gating + Power Gating — `POWER_DEEP_SLEEP` | ✅ PASS |
+
+### Power-aware tests (Xcelium, UPF, 180 nm)
+
+The Xcelium setup is not included in this repository.
+
+| Test | Scope | Result |
+|------|-------|--------|
 | UPF sequence | Isolation → retention → switch → wakeup | ✅ PASS |
 | Wake-up | Register restore → clock restore → execution resume | ✅ PASS |
 
@@ -172,7 +205,9 @@ Software Tests & RTL
 
 ```bash
 # RTL simulation (no UPF)
-verilator --version   # >= 5.0
+verilator --version   # tested with 5.020
+bender --version      # tested with 0.28.2
+riscv64-unknown-elf-gcc --version
 
 # UPF-aware simulation
 xcelium -version      # Cadence Xcelium (license required)
@@ -183,14 +218,16 @@ openroad -version     # >= 3.0
 opensta               # included with OpenROAD
 ```
 
-### Clone and Setup
+### Clone, Setup and Simulate
+
+This repository contains only the files that differ from Croc. `make setup`
+downloads the matching Croc version (commit `9f3e3ac`) into `build/croc` and
+copies the PMU files on top.
 
 ```bash
 git clone https://github.com/joboscanprojects/croc-pmu.git
 cd croc-pmu
-
-# Clone the base Croc SoC (required for full integration)
-git clone https://github.com/pulp-platform/croc.git ../croc
+make sim      # runs setup, builds the SoC and runs the three tests
 ```
 
 
@@ -198,25 +235,18 @@ git clone https://github.com/pulp-platform/croc.git ../croc
 
 ## Integration into Croc SoC
 
-The PMU connects to `croc_domain.sv` as a memory-mapped peripheral on the OBI bus:
+The PMU is a memory-mapped peripheral on the OBI bus, at `0x0300_C000`. The full
+integration is in `rtl/croc_domain.sv`:
 
 ```systemverilog
-// In croc_domain.sv — add PMU to peripheral list
-power_top #(
-  .DataWidth  ( 32 ),
-  .AddrWidth  ( 32 )
-) i_pmu (
-  .clk_i         ( clk_i          ),
-  .rst_ni        ( rst_ni         ),
-  .obi_req_i     ( pmu_obi_req    ),
-  .obi_rsp_o     ( pmu_obi_rsp    ),
-  .core_idle_i   ( core_idle      ),
-  .wakeup_i      ( timer_irq      ),
-  .clk_gate_en_o ( clk_gate_en    ),
-  .isolate_o     ( core_isolate   ),
-  .retention_o   ( core_retention ),
-  .switch_en_o   ( core_switch_en )
-);
+// OBI register and clock gating request
+power                 i_power                 ( /* ... */ );
+// Decides when to switch the core domain off and on
+power_policy_unit     i_power_policy_unit     ( /* ... */ );
+// Sequences clock, isolation, retention, reset and switch
+core_power_controller i_core_power_controller ( /* ... */ );
+// Gates the core clock
+icg_box               i_icg_box               ( /* ... */ );
 ```
 
 ---
@@ -239,7 +269,7 @@ sleep_ms(10);
 
 ## License
 
-This work is licensed under the **Apache License 2.0** — see [LICENSE](LICENSE).
+This work is licensed under the **Apache License 2.0** — see [LICENSE.md](LICENSE.md).
 
 The base [Croc SoC](https://github.com/pulp-platform/croc) by ETH Zürich /
 PULP Platform is also Apache 2.0 licensed.

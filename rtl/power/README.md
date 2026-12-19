@@ -5,14 +5,19 @@ This folder contains the hardware implementation of the power management system 
 ## File Descriptions
 
 ### `power.sv`
-Main power management module that implements the power control logic. It includes:
-- A Finite State Machine (FSM) with three states: RUN, ARM, and SLEEP
-- **RUN**: Normal execution mode
-- **ARM**: Waiting for the core to become idle
-- **SLEEP**: Low-power sleep mode
-- OBI (Open Bus Interface) communication interface for register access
-- Control signals for clock gating (`clk_gate_en_o`) and power domain control (`power_domain_on_o`)
-- Integration with the core busy signal to manage sleep transitions
+Software interface of the power management unit:
+- Instantiates the OBI register block
+- Converts the selected mode into the target state for the policy unit (`sw_target_state_o`)
+- Requests clock gating (`clk_gate_en_o`) when the core is idle
+
+### `power_policy_unit.sv`
+FSM that waits for the core to be idle, requests power-down and requests power-up on a wakeup event.
+
+### `core_power_controller.sv`
+FSM that sequences clock enable, isolation, retention, reset and power switch.
+
+### `power_types.sv`
+Shared power state type (`pd_state_e`).
 
 ### `power_reg_pkg.sv`
 Register package that defines the register structure and interface:
@@ -36,16 +41,11 @@ Integrated Clock Gating (ICG) cell implementation:
 - Outputs a gated clock (GCLK) that reduces dynamic power consumption
 - Uses a latch-based approach for zero-overhead clock gating
 
-### `iso_cell.sv`
-Isolation cell for power domain crossings:
-- Parametric module supporting configurable bit widths
-- Isolates signals between power domains using an enable signal (`iso_en`)
-- Forces output to zero when isolation is active, preventing unwanted signal propagation
-- Prevents race conditions and data corruption during power domain transitions
+Isolation cells are not instantiated in the RTL; they are inferred from `constraints/croc.upf`.
 
 ## Usage
 
 The power management module interfaces with the system through:
 - **OBI Interface**: Register access for power mode control
 - **Control Inputs**: Core busy signal for sleep decision making
-- **Control Outputs**: Clock gating enable and power domain on/off signals
+- **Control Outputs**: Clock gating enable and target power state
