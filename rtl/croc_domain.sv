@@ -296,6 +296,29 @@ module croc_domain import croc_pkg::*; #(
     .GCLK ( mcu_clk_gt )
   );
 
+  // --------------------
+  // Interrupt hold
+  // --------------------
+
+  // The timer interrupt lasts one cycle. If it arrives while the core clock is
+  // stopped, the core never sees it and stays asleep after power-up. Hold it
+  // until the first clock edge that reaches the core.
+  logic [15:0] interrupts_held_q;
+  logic        timer0_irq0_held_q;
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      interrupts_held_q  <= '0;
+      timer0_irq0_held_q <= 1'b0;
+    end else if (core_clk_final) begin
+      interrupts_held_q  <= '0;
+      timer0_irq0_held_q <= 1'b0;
+    end else begin
+      interrupts_held_q  <= interrupts_held_q  | interrupts;
+      timer0_irq0_held_q <= timer0_irq0_held_q | timer0_irq0;
+    end
+  end
+
   // Core reset
   logic core_rst_n;
   //assign core_rst_n = rst_ni & core_pg_rst_n;
@@ -311,8 +334,8 @@ module croc_domain import croc_pkg::*; #(
     .ref_clk_i        ( ref_clk_i ),
     .test_enable_i    ( testmode_i  ),
 
-    .irqs_i           ( interrupts  ),
-    .timer0_irq_i     ( timer0_irq0 ),
+    .irqs_i           ( interrupts  | interrupts_held_q  ),
+    .timer0_irq_i     ( timer0_irq0 | timer0_irq0_held_q ),
 
     .boot_addr_i      ( boot_addr   ),
 
