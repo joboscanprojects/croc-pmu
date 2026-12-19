@@ -4,6 +4,9 @@
 //
 // Authors:
 // - Philippe Sauter <phsauter@iis.ee.ethz.ch>
+//
+// Modified by Jose Daniel Boscá Candel (2026): added the power management unit,
+// the core clock gate and the interrupt hold logic. Based on Croc commit 9f3e3ac.
 
 module croc_domain import croc_pkg::*; #(
   parameter int unsigned GpioCount = 16
@@ -289,11 +292,14 @@ module croc_domain import croc_pkg::*; #(
 
   assign core_clk_final = core_clk & ~clk_gate_en;
 
-  icg_box i_icg_box (
-    .E    ( core_clk_final ),
-    .CLK  ( clk_i ),
-    .TE   ( 1'b0 ),
-    .GCLK ( mcu_clk_gt )
+  logic mcu_clk_gt;
+
+  // Clock gating cell from tech_cells_generic, part of Croc
+  tc_clk_gating i_core_clk_gate (
+    .clk_i     ( clk_i          ),
+    .en_i      ( core_clk_final ),
+    .test_en_i ( 1'b0           ),
+    .clk_o     ( mcu_clk_gt     )
   );
 
   // --------------------

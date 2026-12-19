@@ -1,6 +1,6 @@
 # croc-pmu — Power Management Unit for RISC-V Croc SoC
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE.md)
+[![License](https://img.shields.io/badge/License-Apache_2.0_%7C_SHL_0.51-blue.svg)](#license)
 [![Platform](https://img.shields.io/badge/Platform-PULP_Croc_SoC-orange)](https://github.com/pulp-platform/croc)
 [![ISA](https://img.shields.io/badge/ISA-RISC--V_RV32IMC-green)](https://riscv.org)
 [![EDA](https://img.shields.io/badge/EDA-OpenROAD_|_Yosys_|_OpenSTA-purple)](https://openroad.readthedocs.io)
@@ -118,7 +118,6 @@ connected to the system via the OBI bus through the OBI Demux.
 | `rtl/power/power_reg_top.sv` | OBI register block                                      |
 | `rtl/power/power_policy_unit.sv` | PPU — power mode decision engine (FSM)              |
 | `rtl/power/core_power_controller.sv` | PDC — drives clock/isolation/retention/reset/switch signals |
-| `rtl/power/icg_box.sv`      | Clock gating cell (behavioural)                          |
 | `rtl/power/power_types.sv`  | Shared types and enumerations                            |
 | `constraints/croc.upf`      | UPF file — power domains, supply nets, isolation rules   |
 | `verif/pmu_monitor.sv`      | Simulation monitor — checks the sequence and the gated time |
@@ -255,7 +254,7 @@ power_policy_unit     i_power_policy_unit     ( /* ... */ );
 // Sequences clock, isolation, retention, reset and switch
 core_power_controller i_core_power_controller ( /* ... */ );
 // Gates the core clock
-icg_box               i_icg_box               ( /* ... */ );
+tc_clk_gating         i_core_clk_gate         ( /* ... */ );
 ```
 
 ---
@@ -278,11 +277,19 @@ sleep_ms(10);
 
 ## License
 
-This work is licensed under the **Apache License 2.0** — see [LICENSE.md](LICENSE.md).
+Each source file states its license in the `SPDX-License-Identifier` line:
 
-The base [Croc SoC](https://github.com/pulp-platform/croc) by ETH Zürich /
-PULP Platform is also Apache 2.0 licensed.
+- **Apache License 2.0** — PMU RTL (`rtl/power/`), power intent, simulation
+  monitor and software. See [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+- **Solderpad Hardware License 0.51** — files modified from Croc:
+  `rtl/croc_domain.sv`, `rtl/croc_pkg.sv`, `Bender.yml` and
+  `openroad/scripts/chip.tcl`. See [LICENSE.md](LICENSE.md).
 
+[Croc](https://github.com/pulp-platform/croc) is developed by ETH Zurich and the
+University of Bologna (PULP Platform). `make setup` downloads it from its own
+repository, under its own licenses.
+
+This repository contains no proprietary PDK data.
 
 ---
 

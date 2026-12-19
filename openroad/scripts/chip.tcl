@@ -6,6 +6,9 @@
 # - Tobias Senti      <tsenti@ethz.ch>
 # - Jannis Schönleber <janniss@iis.ee.ethz.ch>
 # - Philippe Sauter   <phsauter@iis.ee.ethz.ch>
+#
+# Modified by Jose Daniel Boscá Candel (2026): added the power reports and
+# removed the steps after the first global placement.
 
 # The main OpenRoad chip flow
 set proj_name $::env(PROJ_NAME)

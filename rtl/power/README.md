@@ -34,12 +34,8 @@ Register interface module that handles OBI protocol communication:
 - Provides pipelining for OBI requests/responses
 - Always grants OBI requests and handles address decoding
 
-### `icg_box.sv`
-Integrated Clock Gating (ICG) cell implementation:
-- Creates a latched clock signal to gate the main clock
-- Takes enable signal (E), main clock (CLK), and test enable (TE) as inputs
-- Outputs a gated clock (GCLK) that reduces dynamic power consumption
-- Uses a latch-based approach for zero-overhead clock gating
+### Clock gating
+The core clock is gated with `tc_clk_gating`, from the `tech_cells_generic` library included in Croc. It is instantiated in `rtl/croc_domain.sv`.
 
 Isolation cells are not instantiated in the RTL; they are inferred from `constraints/croc.upf`.
 

@@ -4,6 +4,8 @@
 //
 // Nils Wistoff <nwistoff@iis.ee.ethz.ch>
 // Paul Scheffler <paulsc@iis.ee.ethz.ch>
+//
+// Modified by Jose Daniel Boscá Candel (2026): added POWER_BASE_ADDR.
 
 #pragma once
 

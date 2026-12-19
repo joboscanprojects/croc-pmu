@@ -1,3 +1,14 @@
+# Copyright 2026 Polytechnic University of Valencia.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Authors:
+# - Jose Daniel Boscá Candel <josedaniel@joboscan.es>
+#
+# Technology independent power intent. The commands that map the power switch and
+# the isolation cells to library cells (map_power_switch, map_isolation_cell)
+# depend on the PDK: keep them in a separate private file and load it after this
+# one.
+
 upf_version 2.1
 
 set_scope .
@@ -49,7 +60,6 @@ create_power_switch CPU_SW \
    -off_state {CPU_OFF {!EN}}
 
 
-
 #################################################
 # RETENTION
 #################################################
@@ -76,7 +86,6 @@ set_isolation CPU_ISO \
    -isolation_sense high \
    -clamp_value latch \
    -location self
-
 
 
 #################################################

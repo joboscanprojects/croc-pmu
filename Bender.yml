@@ -48,7 +48,6 @@ sources:
       - rtl/soc_ctrl/soc_ctrl_reg_top.sv
       - rtl/gpio/gpio_reg_top.sv
       - rtl/gpio/gpio.sv
-      - rtl/power/icg_box.sv
       - rtl/power/power_reg_top.sv
       - rtl/power/power.sv
       - rtl/power/power_policy_unit.sv

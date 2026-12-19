@@ -62,7 +62,7 @@ croc_soc
                      │  │  Power Domain Control (PDC)  │  │
                      │  │                              │  │
                      │  │  core_power_controller.sv    │  │
-                     │  │  icg_box.sv                  │  │
+                     │  │  tc_clk_gating (from Croc)   │  │
                      │  │                              │  │
                      │  │  · Drives physical signals   │  │
                      │  │  · Sequences PG transitions  │  │
