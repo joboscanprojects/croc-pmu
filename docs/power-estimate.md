@@ -50,6 +50,35 @@ retention flip-flop.
   checked with an activity file taken while the SRAM clock is gated.
 - There is no clock tree or routing at this point of the flow.
 
+## Target architecture (not implemented)
+
+The figures above describe the design in this repository. The table below is an
+estimate for a possible next version, calculated from the same per-block data.
+None of it is implemented or verified.
+
+Assumptions:
+
+- Clock gating: the clocks of all blocks except the timer and the PMU are gated.
+- Power gating: all blocks except the timer, the PMU and the SRAM are switched
+  off. The SRAM stays powered without a clock, to keep the program and data.
+- In power gating, the timer and the PMU run from a clock divided by 1000
+  (50 MHz to 50 kHz), so their internal and switching power drop by 1000.
+
+| Mode | Calculation | SoC | Reduction |
+|------|-------------|-----|-----------|
+| Active | — | 29.5 mW | — |
+| Clock gating | timer + PMU (internal + switching) + leakage of all blocks | 1.53 mW | ~94.8 % |
+| Power gating | (timer + PMU) / 1000 + their leakage + SRAM leakage + core retention (1.44 µW) | 4.27 µW | ~99.99 % |
+
+Reaching these figures would need, at least: the peripherals, interconnect and
+debug module in the switchable domain (UPF and RTL), a clock divider for the
+timer and the PMU, `sleep_ms()` adapted to the slower clock, and a wakeup path
+for the blocks that are switched off. The power switches and isolation cells are
+not included either.
+
+The v1.0.0 table used these two values with an active power of 2.95 mW instead
+of 29.5 mW, which gave 48 % and 99.86 %.
+
 ## Correction
 
 Version 1.0.0 reported 2.95 mW, 1.53 mW and 4.27 µW (48 % and 99.86 %). The

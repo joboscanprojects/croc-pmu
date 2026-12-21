@@ -53,6 +53,10 @@ clock; this has not been checked with a new activity file. Power
 switch and isolation cell leakage is not included. See
 [docs/power-estimate.md](docs/power-estimate.md) for the data and the calculation.
 
+A possible next version, with the rest of the SoC gated and a slower clock for
+the timer and the PMU in power gating, is estimated at ~99.99 %. It is not
+implemented: see [Target architecture](docs/power-estimate.md#target-architecture-not-implemented).
+
 > These figures replace the ones published in v1.0.0 (48 % and 99.86 %), which
 > were wrong. In v1.1.0 only the core clock was gated (~18 % at SoC level).
 
