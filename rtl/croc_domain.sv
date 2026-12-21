@@ -6,7 +6,7 @@
 // - Philippe Sauter <phsauter@iis.ee.ethz.ch>
 //
 // Modified by Jose Daniel Boscá Candel (2026): added the power management unit,
-// the core clock gate and the interrupt hold logic. Based on Croc commit 9f3e3ac.
+// the core and SRAM clock gates and the interrupt hold logic. Based on Croc commit 9f3e3ac.
 
 module croc_domain import croc_pkg::*; #(
   parameter int unsigned GpioCount = 16
@@ -497,6 +497,11 @@ module croc_domain import croc_pkg::*; #(
   // Memories
   // -----------------
 
+  // While the core clock is gated, the SRAM clock is gated too. The SRAM keeps
+  // its contents and its last read data without a clock. Any request on the bus
+  // (for example from the debug module) enables the clock for that cycle.
+  logic [NumSramBanks-1:0] sram_clk_en;
+
   for (genvar i = 0; i < NumSramBanks; i++) begin : gen_sram_bank
     logic bank_req, bank_we, bank_gnt, bank_single_err;
     logic [SbrObiCfg.AddrWidth-1:0] bank_byte_addr;
@@ -527,13 +532,23 @@ module croc_domain import croc_pkg::*; #(
 
     assign bank_word_addr = bank_byte_addr[SbrObiCfg.AddrWidth-1:2];
 
+    logic sram_clk;
+    assign sram_clk_en[i] = core_clk_final | bank_req;
+
+    tc_clk_gating i_sram_clk_gate (
+      .clk_i     ( clk_i          ),
+      .en_i      ( sram_clk_en[i] ),
+      .test_en_i ( testmode_i     ),
+      .clk_o     ( sram_clk       )
+    );
+
     tc_sram_impl #(
       .NumWords  ( SramBankNumWords ),
       .DataWidth ( 32 ),
       .NumPorts  (  1 ),
       .Latency   (  1 )
     ) i_sram (
-      .clk_i,
+      .clk_i   ( sram_clk       ),
       .rst_ni,
 
       .impl_i  ( sram_impl      ),

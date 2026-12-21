@@ -5,8 +5,9 @@
 // - Jose Daniel Boscá Candel <josedaniel@joboscan.es>
 
 // Simulation-only monitor, bound into croc_domain. It checks the order of the
-// power control signals and counts how long the core was really gated or off.
-// Select the expected result with +pmu_expect=active|clock_gating|power_gating.
+// power control signals and counts how long the core and the SRAM were really
+// gated or off. Select the expected result with
+// +pmu_expect=active|clock_gating|power_gating|sram_retention.
 module pmu_monitor #(
   parameter int unsigned TimeoutCycles = 1_000_000,
   // Longest time the core may stay idle once its power and clock are back
@@ -18,10 +19,12 @@ module pmu_monitor #(
   input logic isolate_i,
   input logic retain_i,
   input logic switch_en_i,
-  input logic core_busy_i
+  input logic core_busy_i,
+  input logic sram_clk_en_i  // 1 if any SRAM bank gets the clock
 );
 
   int unsigned cycles;
+  int unsigned sram_gated_cycles;
   int unsigned gated_cycles, off_cycles, off_entries, errors;
   int unsigned wake_cycles;
   logic        waking;
@@ -31,6 +34,7 @@ module pmu_monitor #(
     if (!rst_ni) begin
       cycles       <= 0;
       gated_cycles <= 0;
+      sram_gated_cycles <= 0;
       off_cycles   <= 0;
       off_entries  <= 0;
       errors       <= 0;
@@ -54,6 +58,7 @@ module pmu_monitor #(
       end
 
       if (!icg_en_i)                   gated_cycles <= gated_cycles + 1;
+      if (!sram_clk_en_i)              sram_gated_cycles <= sram_gated_cycles + 1;
       if (!switch_en_i)                off_cycles   <= off_cycles + 1;
       if (!switch_en_i && switch_en_q) off_entries  <= off_entries + 1;
 
@@ -103,13 +108,14 @@ module pmu_monitor #(
   final begin
     string expected;
     bit    ok;
-    $display("[PMU] gated_cycles=%0d off_cycles=%0d off_entries=%0d errors=%0d",
-             gated_cycles, off_cycles, off_entries, errors);
+    $display("[PMU] gated_cycles=%0d sram_gated_cycles=%0d off_cycles=%0d off_entries=%0d errors=%0d",
+             gated_cycles, sram_gated_cycles, off_cycles, off_entries, errors);
     if ($value$plusargs("pmu_expect=%s", expected)) begin
       case (expected)
-        "active":       ok = gated_cycles == 0 && off_cycles == 0;
-        "clock_gating": ok = gated_cycles > 1000 && off_cycles == 0;
-        "power_gating": ok = off_cycles > 1000 && off_entries == 1;
+        "active":         ok = gated_cycles == 0 && sram_gated_cycles == 0 && off_cycles == 0;
+        "clock_gating":   ok = gated_cycles > 1000 && sram_gated_cycles > 1000 && off_cycles == 0;
+        "power_gating":   ok = off_cycles > 1000 && off_entries == 1 && sram_gated_cycles > 1000;
+        "sram_retention": ok = off_entries == 1 && sram_gated_cycles > 2000;
         default:        ok = 1'b0;
       endcase
       $display("[PMU] %s: %s", expected, (ok && errors == 0 && cycles < TimeoutCycles) ? "PASS" : "FAIL");
@@ -125,5 +131,6 @@ bind croc_domain pmu_monitor i_pmu_monitor (
   .isolate_i   ( core_isolate   ),
   .retain_i    ( core_retain    ),
   .switch_en_i ( core_switch_en ),
-  .core_busy_i ( core_busy_o    )
+  .core_busy_i ( core_busy_o    ),
+  .sram_clk_en_i ( |sram_clk_en  )
 );

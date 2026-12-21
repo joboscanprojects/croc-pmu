@@ -15,7 +15,7 @@ BENDER       ?= bender
 VERILATOR    ?= verilator
 RISCV_PREFIX ?= riscv64-unknown-elf-
 
-TESTS  := active clock_gating power_gating
+TESTS  := active clock_gating power_gating sram_retention
 VFLAGS := --binary --timing -j 0 -O3 -MAKEFLAGS OPT_FAST=-O1 -Wno-fatal -Wno-style -Wno-BLKANDNBLK \
           -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-WIDTHCONCAT -Wno-ASCRANGE \
           --unroll-count 16 --x-assign fast --x-initial fast

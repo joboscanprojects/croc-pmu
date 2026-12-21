@@ -37,21 +37,24 @@ apply to the 180 nm technology.
 ## Key Results
 
 Pre-layout power estimate with **OpenSTA** (`report_power`), IHP SG13G2 130 nm,
-fast corner (Vmax, Tmin). Only the CPU core is gated.
+fast corner (Vmax, Tmin). In both sleep modes the clock of the CPU core and of
+the SRAM is gated; power gating also switches off the core.
 
 | Mode                        | CPU core | Core reduction | SoC     | SoC reduction |
 |-----------------------------|----------|----------------|---------|---------------|
 | Active                      | 5.34 mW  | —              | 29.5 mW | —             |
-| Clock Gating                | 5.53 µW  | **99.90 %**    | 24.2 mW | **~18 %**     |
-| Clock Gating + Power Gating | 1.44 µW  | **99.97 %**    | 24.2 mW | **~18 %**     |
+| Clock Gating                | 5.53 µW  | **99.90 %**    | 13.7 mW | **~54 %**     |
+| Clock Gating + Power Gating | 1.44 µW  | **99.97 %**    | 13.6 mW | **~54 %**     |
 
-The rest of the SoC (SRAM, debug, UART, GPIO, interconnect) stays powered and
-clocked, so the saving at SoC level is much smaller than in the core. Power
+The SRAM keeps its contents without a clock (checked by `test_sram_retention`).
+The rest of the SoC (debug, UART, GPIO, timer, interconnect) stays powered and
+clocked. The SoC figures assume that the SRAM power in the report is due to its
+clock; this has not been checked with a new activity file. Power
 switch and isolation cell leakage is not included. See
 [docs/power-estimate.md](docs/power-estimate.md) for the data and the calculation.
 
 > These figures replace the ones published in v1.0.0 (48 % and 99.86 %), which
-> were wrong.
+> were wrong. In v1.1.0 only the core clock was gated (~18 % at SoC level).
 
 ---
 
@@ -194,6 +197,7 @@ restoration of state.
 | `test_active` | WFI (no clock gating) — `POWER_LIGHT_SLEEP` | ✅ PASS |
 | `test_clock_gating` | Clock Gating — `POWER_SLEEP` | ✅ PASS |
 | `test_power_gating` | Clock Gating + Power Gating — `POWER_DEEP_SLEEP` | ✅ PASS |
+| `test_sram_retention` | SRAM pattern kept across `POWER_SLEEP` and `POWER_DEEP_SLEEP` | ✅ PASS |
 
 ### Power-aware tests (Xcelium, UPF, 180 nm)
 
@@ -235,7 +239,7 @@ copies the PMU files on top.
 ```bash
 git clone https://github.com/joboscanprojects/croc-pmu.git
 cd croc-pmu
-make sim      # runs setup, builds the SoC and runs the three tests
+make sim      # runs setup, builds the SoC and runs the four tests
 ```
 
 

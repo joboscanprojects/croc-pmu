@@ -29,13 +29,14 @@ SoC total: **29.5 mW**. Core (`i_core_wrap`) total reported by the tool:
 
 ## Calculation
 
-Only the core is clock gated and power gated.
+In both sleep modes the clocks of the core and of the SRAM are gated. Power
+gating also switches off the core. In v1.1.0 only the core clock was gated.
 
 | Mode | Core | SoC |
 |------|------|-----|
 | Active | 5.34 mW | 29.5 mW |
-| Clock gating | leakage only = 5.53 µW | 29.5 mW − core internal − core switching = 24.2 mW |
-| Power gating | 1924 × 0.747 nW = 1.44 µW | 29.5 mW − core total + 1.44 µW = 24.2 mW |
+| Clock gating | leakage only = 5.53 µW | 29.5 mW − core internal − core switching − SRAM internal = 13.7 mW |
+| Power gating | 1924 × 0.747 nW = 1.44 µW | 29.5 mW − core total + 1.44 µW − SRAM internal = 13.6 mW |
 
 1924 is the number of core flip-flops and 0.747 nW the leakage assumed for each
 retention flip-flop.
@@ -45,6 +46,8 @@ retention flip-flop.
 - The leakage of the power switches and isolation cells is not included.
 - The retention leakage is an assumed value per flip-flop, not the result of
   characterised retention cells.
+- The SRAM internal power is assumed to come from its clock. It should be
+  checked with an activity file taken while the SRAM clock is gated.
 - There is no clock tree or routing at this point of the flow.
 
 ## Correction

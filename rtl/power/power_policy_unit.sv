@@ -54,10 +54,15 @@ import power_types::*;
       wakeup_pending_q <= wakeup_pending_d;
   end
 
+  // Only wakeup events that arrive while the domain is going down or is off are
+  // kept. An interrupt taken while the core was running must not wake up the
+  // next power down: the core has already handled it.
   always_comb begin
     wakeup_pending_d = wakeup_pending_q;
 
-    if (wakeup_i)
+    if (state_q == RUN || state_q == WAIT_IDLE)
+      wakeup_pending_d = 1'b0;
+    else if (wakeup_i && (state_q == REQ_DOWN || state_q == WAIT_OFF || state_q == WAIT_WAKE))
       wakeup_pending_d = 1'b1;
 
     if (state_q == REQ_UP && pwr_ack_i)
